@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HURSAL LUDO PRO - CHAT TOP</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root {
+            --red: #ff3838; --green: #2ecc71; --blue: #1e90ff; --yellow: #f1c40f;
+            --bg: #0b0f1a; --panel: rgba(25, 33, 50, 0.9); --gold: #ffd700;
+        }
+        * { box-sizing: border-box; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        body { 
+            background: var(--bg); display: flex; flex-direction: column; align-items: center; 
+            font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 5px; 
+            color: white; height: 100vh; overflow: hidden;
+        }
+
+        /* --- TOP HEADER (ID + CHAT) --- */
+        .top-header {
+            display: flex; align-items: center; gap: 8px; width: 95%; margin-bottom: 5px;
+        }
+        .status-bar { 
+            flex: 1; font-size: 14px; font-weight: bold; 
+            background: var(--panel); padding: 10px; border-radius: 20px; 
+            border: 1px solid rgba(255,255,255,0.1); color: var(--gold);
+            text-align: center; letter-spacing: 1px;
+        }
+        #chat-icon { 
+            background: var(--gold); width: 40px; height: 40px; border-radius: 50%; 
+            display: flex; align-items: center; justify-content: center; 
+            font-size: 18px; border: none; cursor: pointer; flex-shrink: 0;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+        }
+
+        .admin-controls {
+            background: rgba(255,255,255,0.05); padding: 5px; border-radius: 8px;
+            margin-bottom: 5px; display: flex; gap: 5px; font-size: 10px;
+            border: 1px dashed var(--gold); align-items: center;
+        }
+        .admin-controls label { display: flex; align-items: center; gap: 2px; cursor: pointer; padding: 3px 5px; border-radius: 4px; background: rgba(0,0,0,0.3); }
+
+        .multiplayer-controls { margin-bottom: 5px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; scale: 0.9; }
+        input, select, button { padding: 6px; border-radius: 5px; border: none; background: #2d3748; color: white; font-size: 12px; }
+        
+        .game-container { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 400px; gap: 5px; }
+        .side-panels { display: flex; justify-content: space-between; width: 100%; }
+        
+        .p-ui { background: var(--panel); padding: 8px; border-radius: 12px; border: 2px solid #2d3748; width: 48%; text-align: center; position: relative; }
+        .player-tag { position: absolute; top: 0; left: 0; right: 0; background: rgba(0,0,0,0.7); font-size: 9px; padding: 1px; display: none; }
+        .lock-icon { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 30px; z-index: 10; }
+        .p-ui.locked { opacity: 0.3; filter: grayscale(1); pointer-events: none; }
+        .p-ui.locked .lock-icon { display: block; }
+
+        .board-box { border: 4px solid #2d3748; background: #1a202c; border-radius: 10px; width: 92vw; height: 92vw; max-width: 380px; max-height: 380px; }
+        canvas { display: block; width: 100% !important; height: 100% !important; }
+
+        /* --- CHAT WINDOW --- */
+        #chat-box { 
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 85%; height: 50%; background: #161b22; border: 2px solid var(--gold); 
+            border-radius: 15px; display: none; flex-direction: column; z-index: 101; 
+            box-shadow: 0 0 50px rgba(0,0,0,0.9);
+        }
+        #chat-messages { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: #0d1117; }
+        .msg { padding: 8px 12px; border-radius: 15px; max-width: 85%; font-size: 13px; }
+        .msg.me { background: #1e90ff; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .msg.dost { background: #30363d; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .chat-input-area { display: flex; padding: 10px; gap: 5px; }
+
+        .dice { font-size: 40px; cursor: pointer; }
+        .active { border-color: white !important; box-shadow: 0 0 10px white; }
+    </style>
+</head>
+<body>
+
+<div class="top-header">
+    <div class="status-bar" id="status">ID LOADING...</div>
+    <button id="chat-icon" onclick="toggleChat()">💬</button>
+</div>
+
+<div class="admin-controls">
+    <span style="color:var(--gold)">SKIP:</span>
+    <label><input type="checkbox" id="lock-Red" onchange="updateUI()"> 🔴</label>
+    <label><input type="checkbox" id="lock-Green" onchange="updateUI()"> 🟢</label>
+    <label><input type="checkbox" id="lock-Blue" onchange="updateUI()"> 🔵</label>
+    <label><input type="checkbox" id="lock-Yellow" onchange="updateUI()"> 🟡</label>
+</div>
+
+<div class="multiplayer-controls">
+    <select id="myRole" onchange="roleChanged()">
+        <option value="Red">I am RED</option><option value="Green">I am GREEN</option>
+        <option value="Yellow">I am YELLOW</option><option value="Blue">I am BLUE</option>
+    </select>
+    <input type="number" id="friendID" placeholder="Dost ID">
+    <button onclick="connectToFriend()" style="background:#1e90ff">JOIN</button>
+</div>
+
+<div class="game-container">
+    <div class="side-panels">
+        <div id="ui-Red" class="p-ui active"><div id="tag-Red" class="player-tag"></div><div class="lock-icon">🔒</div><div id="dice-Red" class="dice" onclick="handleRoll()">⚀</div></div>
+        <div id="ui-Green" class="p-ui"><div id="tag-Green" class="player-tag"></div><div class="lock-icon">🔒</div><div id="dice-Green" class="dice" onclick="handleRoll()">⚀</div></div>
+    </div>
+    <div class="board-box"><canvas id="ludoCanvas" width="600" height="600"></canvas></div>
+    <div class="side-panels">
+        <div id="ui-Blue" class="p-ui"><div id="tag-Blue" class="player-tag"></div><div class="lock-icon">🔒</div><div id="dice-Blue" class="dice" onclick="handleRoll()">⚀</div></div>
+        <div id="ui-Yellow" class="p-ui"><div id="tag-Yellow" class="player-tag"></div><div class="lock-icon">🔒</div><div id="dice-Yellow" class="dice" onclick="handleRoll()">⚀</div></div>
+    </div>
+</div>
+
+<div id="chat-box">
+    <div style="padding:10px; background:var(--gold); color:black; font-weight:bold; display:flex; justify-content:space-between; border-radius:12px 12px 0 0;">
+        <span>CHAT</span> <span onclick="toggleChat()">✕</span>
+    </div>
+    <div id="chat-messages"></div>
+    <div class="chat-input-area">
+        <input type="text" id="chatInput" placeholder="Type here...">
+        <button onclick="sendMsg()" style="background:var(--gold); color:black; padding:0 15px;">SEND</button>
+    </div>
+</div>
+
+<script>
+// --- MULTIPLAYER & CHAT ---
+let peer, conn, myRole = 'Red', friendRole = '';
+const myGameID = 'HURSAL-' + Math.floor(1000 + Math.random() * 9000);
+
+function initMultiplayer() {
+    peer = new Peer(myGameID);
+    peer.on('open', id => document.getElementById('status').innerText = "ID: " + id.split('-')[1]);
+    peer.on('connection', c => { conn = c; listenData(); setTimeout(() => conn.send({type:'ROLE_SYNC', role:myRole}), 1000); });
+}
+
+function connectToFriend() {
+    const fID = 'HURSAL-' + document.getElementById('friendID').value;
+    conn = peer.connect(fID);
+    conn.on('open', () => { listenData(); conn.send({type:'ROLE_SYNC', role:myRole}); });
+}
+
+function listenData() {
+    conn.on('data', data => {
+        if(data.type==='ROLL'){ dVal=data.val; remoteRollEffect(); }
+        else if(data.type==='MOVE'){ moveToken(data.mx, data.my, true); }
+        else if(data.type==='ROLE_SYNC'){ friendRole=data.role; updateUI(); }
+        else if(data.type==='CHAT'){ addMsg(data.msg, 'dost'); }
+    });
+}
+
+function toggleChat() { 
+    const cb = document.getElementById('chat-box');
+    cb.style.display = cb.style.display === 'flex' ? 'none' : 'flex';
+    document.getElementById('chat-icon').style.background = 'var(--gold)';
+}
+
+function sendMsg() {
+    const inp = document.getElementById('chatInput');
+    if(!inp.value || !conn) return;
+    conn.send({type:'CHAT', msg: inp.value});
+    addMsg(inp.value, 'me');
+    inp.value = '';
+}
+
+function addMsg(txt, sender) {
+    const box = document.getElementById('chat-messages');
+    const div = document.createElement('div');
+    div.className = `msg ${sender}`;
+    div.innerText = txt;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+    if(sender==='dost' && document.getElementById('chat-box').style.display==='none') document.getElementById('chat-icon').style.background = '#ff3838';
+}
+
+// --- GAME CORE (SAME AS BEFORE) ---
+const canvas=document.getElementById('ludoCanvas'), ctx=canvas.getContext('2d'), S=40;
+const THEME={Red:'#ff3838',Green:'#2ecc71',Blue:'#1e90ff',Yellow:'#f1c40f',Dark:'#1a202c',Line:'#2d3748'};
+const icons=['⚀','⚁','⚂','⚃','⚄','⚅'];
+let dVal=1, turn='Red', rolled=false, isMoving=false;
+const safeSpots=[[1,6],[2,8],[8,1],[6,2],[13,8],[12,6],[6,13],[8,12]];
+let tokens={
+    Red:{s:0,c:THEME.Red,hasKilled:false,p:[{pos:-1,hx:1.5,hy:1.5},{pos:-1,hx:4.5,hy:1.5},{pos:-1,hx:1.5,hy:4.5},{pos:-1,hx:4.5,hy:4.5}]},
+    Green:{s:13,c:THEME.Green,hasKilled:false,p:[{pos:-1,hx:10.5,hy:1.5},{pos:-1,hx:13.5,hy:1.5},{pos:-1,hx:10.5,hy:4.5},{pos:-1,hx:13.5,hy:4.5}]},
+    Yellow:{s:26,c:THEME.Yellow,hasKilled:false,p:[{pos:-1,hx:10.5,hy:10.5},{pos:-1,hx:13.5,hy:10.5},{pos:-1,hx:10.5,hy:13.5},{pos:-1,hx:13.5,hy:13.5}]},
+    Blue:{s:39,c:THEME.Blue,hasKilled:false,p:[{pos:-1,hx:1.5,hy:10.5},{pos:-1,hx:4.5,hy:10.5},{pos:-1,hx:1.5,hy:13.5},{pos:-1,hx:4.5,hy:13.5}]}
+};
+const mainPath=[[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[9,6],[10,6],[11,6],[12,6],[13,6],[14,6],[14,7],[14,8],[13,8],[12,8],[11,8],[10,8],[9,8],[8,9],[8,10],[8,11],[8,12],[8,13],[8,14],[7,14],[6,14],[6,13],[6,12],[6,11],[6,10],[6,9],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8],[0,7],[0,6]];
+const homePaths={Red:[[1,7],[2,7],[3,7],[4,7],[5,7]],Green:[[7,1],[7,2],[7,3],[7,4],[7,5]],Yellow:[[13,7],[12,7],[11,7],[10,7],[9,7]],Blue:[[7,13],[7,12],[7,11],[7,10],[7,9]]};
+
+function drawBoard(){
+    ctx.fillStyle=THEME.Dark;ctx.fillRect(0,0,600,600);
+    const box=(x,y,c)=>{ctx.fillStyle=c;ctx.fillRect(x*S,y*S,6*S,6*S);ctx.fillStyle="rgba(0,0,0,0.2)";[[1.5,1.5],[4.5,1.5],[1.5,4.5],[4.5,4.5]].forEach(p=>{ctx.beginPath();ctx.arc((x+p[0])*S,(y+p[1])*S,20,0,7);ctx.fill();});};
+    box(0,0,THEME.Red);box(9,0,THEME.Green);box(0,9,THEME.Blue);box(9,9,THEME.Yellow);
+    for(let c in homePaths){ctx.fillStyle=THEME[c];homePaths[c].forEach(p=>ctx.fillRect(p[0]*S,p[1]*S,S,S));}
+    ctx.save();ctx.translate(300,300);const drawTri=(c,r)=>{ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-60,-60);ctx.lineTo(60,-60);ctx.fill();ctx.rotate(r);};drawTri(THEME.Red,Math.PI/2);drawTri(THEME.Green,Math.PI/2);drawTri(THEME.Yellow,Math.PI/2);drawTri(THEME.Blue,Math.PI/2);ctx.fillStyle="white";ctx.font="bold 22px Arial";ctx.textAlign="center";ctx.fillText("HURSAL",0,8);ctx.restore();
+    ctx.strokeStyle=THEME.Line;for(let i=0;i<15;i++)for(let j=0;j<15;j++)if(!((i<6&&j<6)||(i>8&&j<6)||(i<6&&j>8)||(i>8&&j>8)))ctx.strokeRect(i*S,j*S,S,S);
+}
+
+function handleRoll(){
+    if(rolled||isMoving||(conn&&turn!==myRole))return;
+    document.getElementById('dice-'+turn).innerText='🎲';
+    setTimeout(()=>{dVal=Math.floor(Math.random()*6)+1;if(conn)conn.send({type:'ROLL',val:dVal});finishRoll();},400);
+}
+function remoteRollEffect(){setTimeout(finishRoll,400);}
+function finishRoll(){
+    rolled=true;updateUI();
+    let can=tokens[turn].p.some(tk=>(tk.pos===-1&&dVal===6)||(tk.pos>=0&&tk.pos+dVal<=56&&(tk.pos+dVal<=50||tokens[turn].hasKilled)));
+    if(!can||document.getElementById('lock-'+turn).checked)setTimeout(nextTurn,1000);
+}
+function nextTurn(){const order=['Red','Green','Yellow','Blue'];turn=order[(order.indexOf(turn)+1)%4];rolled=false;isMoving=false;updateUI();if(document.getElementById('lock-'+turn).checked)setTimeout(nextTurn,500);}
+
+function updateUI(){
+    document.querySelectorAll('.p-ui').forEach(u=>{
+        u.classList.remove('active');const c=u.id.split('-')[1];
+        if(document.getElementById('lock-'+c).checked)u.classList.add('locked');else u.classList.remove('locked');
+        const tag=document.getElementById('tag-'+c);
+        if(c===friendRole){tag.style.display='block';tag.innerText="👤 DOST";tag.style.color="#00ffcc";}
+        else if(c===myRole){tag.style.display='block';tag.innerText="⭐ ME";tag.style.color="gold";}
+        else tag.style.display='none';
+    });
+    document.getElementById('ui-'+turn).classList.add('active');
+    document.getElementById('dice-'+turn).innerText=icons[dVal-1];
+    draw();
+}
+
+function draw(){
+    ctx.clearRect(0,0,600,600);drawBoard();
+    for(let c in tokens)tokens[c].p.forEach(tk=>{
+        let x,y;if(tk.pos===-1){x=tk.hx*S;y=tk.hy*S;}else if(tk.pos<51){let idx=(tokens[c].s+tk.pos)%52;x=mainPath[idx][0]*S+20;y=mainPath[idx][1]*S+20;}else if(tk.pos<56){let idx=tk.pos-51;x=homePaths[c][idx][0]*S+20;y=homePaths[c][idx][1]*S+20;}else{x=300;y=300;}
+        ctx.fillStyle=tokens[c].c;ctx.beginPath();ctx.arc(x,y,16,0,Math.PI*2);ctx.fill();ctx.strokeStyle="white";ctx.stroke();
+    });
+}
+
+async function moveToken(mx,my,fromRemote=false){
+    if(!rolled||isMoving||(!fromRemote&&turn!==myRole&&conn))return;
+    if(!fromRemote&&conn)conn.send({type:'MOVE',mx,my});
+    for(let tk of tokens[turn].p){
+        let tx,ty;if(tk.pos===-1){tx=tk.hx*S;ty=tk.hy*S;}else if(tk.pos<51){let idx=(tokens[turn].s+tk.pos)%52;tx=mainPath[idx][0]*S+20;ty=mainPath[idx][1]*S+20;}else if(tk.pos<56){let idx=tk.pos-51;tx=homePaths[turn][idx][0]*S+20;ty=homePaths[turn][idx][1]*S+20;}else{tx=300;ty=300;}
+        if(Math.hypot(mx-tx,my-ty)<30){
+            if(tk.pos===-1&&dVal===6){tk.pos=0;rolled=false;draw();updateUI();}
+            else if(tk.pos>=0&&tk.pos+dVal<=56){
+                if(tk.pos+dVal>50&&!tokens[turn].hasKilled)return;
+                isMoving=true;rolled=false;for(let i=0;i<dVal;i++){tk.pos++;draw();await new Promise(r=>setTimeout(r,150));}
+                let k=false;if(tk.pos<51){let g=(tokens[turn].s+tk.pos)%52;if(!safeSpots.some(s=>s[0]===mainPath[g][0]&&s[1]===mainPath[g][1])){for(let c in tokens)if(c!==turn)tokens[c].p.forEach(etk=>{if(etk.pos>=0&&((tokens[c].s+etk.pos)%52)===g){etk.pos=-1;k=true;tokens[turn].hasKilled=true;}});}}
+                if(dVal===6||k||tk.pos===56){isMoving=false;updateUI();}else nextTurn();
+            }break;
+        }
+    }
+}
+
+canvas.addEventListener('click',e=>{const r=canvas.getBoundingClientRect();moveToken((e.clientX-r.left)*(600/r.width),(e.clientY-r.top)*(600/r.height));});
+initMultiplayer();
+draw();
+</script>
+</body>
+</html>
